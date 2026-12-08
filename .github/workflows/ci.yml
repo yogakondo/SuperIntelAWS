@@ -1,0 +1,56 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Start PostgreSQL and LocalStack
+        run: docker compose up -d postgres localstack
+
+      - name: Wait for dependencies
+        run: |
+          for attempt in {1..30}; do
+            postgres_ready=$(docker compose exec -T postgres pg_isready -U superintelaws -d superintelaws >/dev/null 2>&1 && echo yes || echo no)
+            localstack_ready=$(curl --silent --fail http://localhost:4566/_localstack/health >/dev/null 2>&1 && echo yes || echo no)
+            if [ "$postgres_ready" = yes ] && [ "$localstack_ready" = yes ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps
+          docker compose logs postgres localstack
+          exit 1
+
+      - name: Run tests and package
+        env:
+          AWS_ENDPOINT: http://localhost:4566
+          AWS_REGION: us-east-1
+          AWS_ACCESS_KEY_ID: test
+          AWS_SECRET_ACCESS_KEY: test
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5433
+          POSTGRES_DB: superintelaws
+          POSTGRES_USER: superintelaws
+          POSTGRES_PASSWORD: superintelaws
+        run: mvn -B verify
+
+      - name: Stop dependencies
+        if: always()
+        run: docker compose down -v

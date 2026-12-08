@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: SuperIntelAWS
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/${POSTGRES_DB:superintelaws}
+    username: ${POSTGRES_USER:superintelaws}
+    password: ${POSTGRES_PASSWORD:superintelaws}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 25MB
+
+server:
+  port: ${SERVER_PORT:8087}
+
+aws:
+  region: ${AWS_REGION:us-east-1}
+  endpoint: ${AWS_ENDPOINT:http://localhost:4566}
+  access-key: ${AWS_ACCESS_KEY_ID:test}
+  secret-key: ${AWS_SECRET_ACCESS_KEY:test}
+  resources:
+    bucket: ${AWS_S3_BUCKET:superintelaws-documents}
+    queue: ${AWS_SQS_QUEUE:superintelaws-events}
+    topic: ${AWS_SNS_TOPIC:superintelaws-events}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

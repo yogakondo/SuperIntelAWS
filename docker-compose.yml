@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: superintelaws-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-superintelaws}
+      POSTGRES_USER: ${POSTGRES_USER:-superintelaws}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-superintelaws}
+    ports:
+      - "5433:5432"
+    volumes:
+      - superintelaws-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  localstack:
+    image: localstack/localstack:3.8.1
+    container_name: superintelaws-localstack
+    environment:
+      SERVICES: s3,sqs,sns
+      AWS_DEFAULT_REGION: us-east-1
+      DEBUG: ${LOCALSTACK_DEBUG:-0}
+      PERSISTENCE: 1
+    ports:
+      - "4566:4566"
+    volumes:
+      - superintelaws-localstack-data:/var/lib/localstack
+      - ./docker/localstack-init/ready.d:/etc/localstack/init/ready.d
+
+  app:
+    profiles: ["app"]
+    build: .
+    container_name: superintelaws-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_started
+    environment:
+      SERVER_PORT: 8087
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-superintelaws}
+      POSTGRES_USER: ${POSTGRES_USER:-superintelaws}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-superintelaws}
+      AWS_ENDPOINT: http://localstack:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+    ports:
+      - "8087:8087"
+
+volumes:
+  superintelaws-postgres-data:
+  superintelaws-localstack-data:
